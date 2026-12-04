@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Factory</title>
+  <link rel="stylesheet" href="./factory.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="wordmark"><span class="logo" aria-hidden="true"></span><h1>Agent Factory</h1></div>
+      <span id="connection" class="signal" role="status">Connecting</span>
+    </header>
+    <p id="workspace">Reading agents…</p>
+    <section class="floor" aria-label="Interactive factory map">
+      <div class="toolbar"><h2 id="floor-title">Production floor</h2><button id="motion" type="button">Pause motion</button></div>
+      <div class="layout-controls">
+        <span id="detected-layout"></span>
+        <label id="layout-label" for="layout" hidden>Preview layout</label><select id="layout" hidden></select>
+        <button id="simulate" type="button" aria-pressed="false">Preview handoffs</button>
+      </div>
+      <svg class="svg-defs" aria-hidden="true"><defs id="svg-library"></defs></svg>
+      <div id="scene"></div>
+      <div id="preview-controls" hidden>
+        <div><b>Simulated handoff</b><button id="step" type="button">Next handoff</button></div>
+        <p id="route-status"></p>
+        <label for="playhead">Handoff cycle</label><input id="playhead" type="range" min="0" max="1000" value="0">
+      </div>
+      <p id="focus-feedback" role="status" hidden></p>
+      <nav id="pages" hidden aria-label="Factory floors"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></nav>
+    </section>
+    <section class="roster">
+      <div class="roster-head"><h2>Agent roster</h2><span id="total">0</span><button id="refresh" title="Refresh agent list">Refresh</button></div>
+      <div id="agents"></div>
+      <div id="inspector" hidden>
+        <h2 id="inspect-name"></h2><p id="inspect-meta"></p><p id="task"></p><p id="since"></p>
+        <form id="naming">
+          <label for="nickname">Machine name</label>
+          <div><input id="nickname" maxlength="40" placeholder="e.g. Vini"></div>
+          <label for="model-label">Fallback model label</label>
+          <div><input id="model-label" maxlength="80" placeholder="e.g. Opus, Astra, Sonnet"><button>Save</button></div>
+        </form>
+        <p id="feedback" role="status"></p>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./panel.js"></script>
+</body>
+</html>

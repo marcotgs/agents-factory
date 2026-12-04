@@ -1,0 +1,40 @@
+{
+  "manifestVersion": 2,
+  "id": "agent-factory",
+  "name": "Agent Factory",
+  "version": "0.2.20",
+  "description": "A live factory machine for each named Orca agent across workspaces.",
+  "engines": {
+    "orca": ">=1.4.259"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "contributes": {
+    "panels": [
+      {
+        "id": "agent-factory",
+        "title": "Agent Factory",
+        "icon": "blocks",
+        "entry": "panel/index.html"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "terminal:read"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "workspace:write"
+    }
+  ],
+  "main": "worker.mjs"
+}
