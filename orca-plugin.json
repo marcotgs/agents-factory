@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "agent-factory",
   "name": "Agent Factory",
-  "version": "0.2.20",
+  "version": "0.2.24",
   "description": "A live factory machine for each named Orca agent across workspaces.",
   "engines": {
     "orca": ">=1.4.259"

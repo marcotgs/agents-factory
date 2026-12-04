@@ -15,9 +15,13 @@ function automaticLayout(count){
   ]);
   return {points,waves:[],lines:[[[32,139],[588,139]],...points.map(([x,y])=>[[x,y],[x,139]])]};
 }
-function geometry(layout,count){
-  if(layout===automatic)return automaticLayout(count);
-  const [,,,points,waves]=layouts[layout];
+function geometry(layout,rows,preview){
+  if(layout===automatic)return automaticLayout(rows.length);
+  const [name,,,points,template]=layouts[layout];
+  let waves=template;
+  if(preview && name==='Review bench' && rows[1]?.provider==='Codex' && rows[0]?.provider==='Claude Code'){
+    waves=[[{...template[0][0],from:0,to:1}]];
+  }
   return {points,waves,lines:waves.flat().map(edge=>coords(edge,points))};
 }
 function agentPorts(points,waves){
@@ -87,7 +91,11 @@ export function liveCycle(elapsed,beltLength=0,doneAt=null){
 // turn can arrive while the previous turn's finished parcel is still on the belt.
 export function syncJobs(jobs,roster){
   const present=new Set(roster.map(a=>a.id));
-  for(const id of jobs.keys())if(!present.has(id))jobs.delete(id);
+  // A partial roster may temporarily omit a session. Keep recent absent jobs.
+  for(const id of jobs.keys()){
+    if(jobs.size<=Math.max(100,present.size))break;
+    if(!present.has(id))jobs.delete(id);
+  }
   for(const agent of roster){
     const queue=jobs.get(agent.id);
     const latest=queue?.at(-1);
@@ -106,13 +114,23 @@ function positionCargo(el,at,alpha,lift,angle){
   el.firstElementChild.setAttribute('transform','translate('+(1.5+2*lift)+' '+(2+3*lift)+')');
 }
 
-export function createFloor(onPick){
+export function createFloor(onPick,playback,onDeparture){
   $('svg-library').innerHTML=defs;
   let entries=[],points=[],ports=[],waves=[],layout=automatic,preview=false,moving=true,selected=null;
   let signature='',stationParts=[],arms=new Map(),transport=[],wave=0,trips=[],duration=0;
   let phase=0,last=0,frame=0;
   let deliveries=[],workpieces=[],outputBelts=[];
-  const jobs=new Map();
+  let jobs=new Map(),workspace=null,view=null,views={},previewChoice=-1;
+  const jobsInMotion=new Set();
+  function checkpoint(running=false){
+    if(!workspace)return;
+    const at=Date.now();
+    views[view]={wave,phase,at:running && moving && (preview || deliveries.length)?at:null,deliveries:[...deliveries],
+      baseline:entries.filter(a=>a.id).map(a=>({id:a.id,receivedMessages:a.receivedMessages || 0}))};
+    const advancing=running && moving && !preview?[...jobsInMotion]:[];
+    playback.save(workspace,{workspace,jobs:structuredClone([...jobs]),views:{...views},
+      at,advancing,preview,moving,previewChoice});
+  }
   const scene=$('scene');
   function pick(event){
     const hit=event.target.closest('[data-select]');
@@ -194,6 +212,8 @@ export function createFloor(onPick){
     $('route-status').textContent=preview?trips.map(({edge:e})=>entries[e.from].name+' → '+entries[e.to].name+' · '+e.payload).join(' / '):'';
   }
   function liveFrame(dt){
+    jobsInMotion.clear();
+    let parcelDelivered=false;
     const result=handoffFrame(trips,entries.length,phase);
     entries.forEach((a,i)=>{
       if(a.vacant)return;
@@ -201,10 +221,10 @@ export function createFloor(onPick){
       const handlingMail=result.states[i].weight>0 || result.cargoPos.some(parcel=>
         parcel.trip.edge.to===i && phase>=parcel.trip.arrival && parcel.alpha>0);
       const route=outputBelts[i];
-      if(!job || handlingMail){
+      if(!job || handlingMail || (a.parcelDelegated && job.doneAt===null)){
         blank.setAttribute('opacity','0');route.tread.setAttribute('opacity','0');return;
       }
-      if(a.state==='working' || job.doneAt!==null)job.elapsed+=dt;
+      if(a.state==='working' || job.doneAt!==null){job.elapsed+=dt;jobsInMotion.add(a.id);}
       const intake=route.inlet.length/beltSpeed;
       const elapsed=job.elapsed-intake;
       const cycle=liveCycle(elapsed,route.length,job.doneAt===null?null:job.doneAt-intake);
@@ -224,9 +244,13 @@ export function createFloor(onPick){
       if(cycle.finished){
         queue.shift();
         if(!queue.length)jobs.delete(a.id);
+        if(!queue.length && a.departing)queueMicrotask(onDeparture);
+        if(!queue.length || (queue[0].doneAt===null && a.state!=='working'))jobsInMotion.delete(a.id);
+        parcelDelivered=true;
         route.tread.setAttribute('opacity','0');
       }
     });
+    if(parcelDelivered)checkpoint(!document.hidden);
     return result;
   }
   function draw(dt=0){
@@ -239,7 +263,7 @@ export function createFloor(onPick){
     });
     if(preview)$('playhead').value=String(Math.round(1000*phase/duration));
   }
-  function nextWave(){wave=(wave+1)%waves.length;phase=0;setupWave();draw();}
+  function nextWave(){wave=(wave+1)%waves.length;phase=0;setupWave();draw();checkpoint(!document.hidden);}
   function schedule(){
     if(!frame && moving && !document.hidden && (preview||deliveries.length||entries.some(a=>a.state==='working' || jobs.get(a.id)?.[0]?.doneAt!=null)))frame=requestAnimationFrame(tick);
   }
@@ -247,38 +271,76 @@ export function createFloor(onPick){
     frame=0;const dt=last?Math.min(now-last,120)/1000:0;last=now;
     if(preview){phase+=dt;if(phase>=duration)nextWave();else draw();}
     else{
-      if(deliveries.length && (phase+=dt)>=duration){deliveries.shift();phase=0;setupWave();}
+      const arrived=deliveries.length && (phase+=dt)>=duration;
+      if(arrived){deliveries.shift();phase=0;setupWave();}
       draw(dt);
+      if(arrived)checkpoint(!document.hidden);
     }
     schedule();
   }
   function resetClock(){cancelAnimationFrame(frame);frame=0;last=0;schedule();}
-  document.addEventListener('visibilitychange',resetClock);
+  document.addEventListener('visibilitychange',()=>{checkpoint(!document.hidden);resetClock();});
+  window.addEventListener('pagehide',()=>checkpoint());
   return {
-    update(rows,chosen,simulation,agentId,animate,roster=rows){
-      syncJobs(jobs,roster);
-      const modeChanged=preview!==simulation;
+    hasParcel(id){return jobs.has(id) && entries.some(a=>a.id===id);},
+    update(rows,chosen,simulation,agentId,animate,roster=rows,slot=0,choice=-1){
       const k=simulation&&chosen===automatic?0:chosen;
-      const shape=geometry(k,rows.length);
+      const nextWorkspace=rows[0]?.workspaceId??null;
+      const nextView=slot+'/'+(simulation?'preview-'+k:'live');
+      const changed=workspace!==nextWorkspace || view!==nextView;
+      let previous=entries;
+      let resumeSeconds=0;
+      if(changed){
+        checkpoint();
+        if(workspace!==nextWorkspace){
+          workspace=nextWorkspace;
+          const saved=playback.get(workspace);
+          jobs=new Map(structuredClone(saved?.jobs || []));
+          views={...saved?.views};
+          // A frame may be destroyed before pagehide. Its last checkpoint
+          // anchors the active job clocks, including a parcel already unloading.
+          for(const id of saved?.advancing || []){
+            const job=jobs.get(id)?.[0];
+            if(job)job.elapsed+=Math.max(0,Date.now()-saved.at)/1000;
+          }
+        }
+        view=nextView;
+        const saved=views[view];
+        wave=saved?.wave??0;phase=saved?.phase??0;
+        if(saved?.at)resumeSeconds=Math.max(0,Date.now()-saved.at)/1000;
+        deliveries=[...(saved?.deliveries || [])];
+        previous=saved?.baseline || [];
+      }
+      syncJobs(jobs,roster.filter(a=>a.workspaceId===workspace));
+      const shape=geometry(k,rows,simulation);
       const next=shape.points.map((_,i)=>rows[i]|| (simulation
         ? {...examples[i],name:'Demo '+examples[i].name,status:'Example',state:'example'}
         : {name:'',status:'Empty',state:'empty',color:'#7e887d',vacant:true}));
       const key=JSON.stringify([k,simulation,next.map(a=>[a.id,a.name,a.model,a.provider,a.status,a.color,a.vacant])]);
       const first=deliveries[0];
       deliveries=deliveries.filter(d=>next.some(r=>r.id===d.from) && next.some(r=>r.id===d.to));
-      if(modeChanged || simulation)deliveries=[];
-      else deliveries.push(...newMessageRoutes(entries,next));
+      if(!simulation)deliveries.push(...newMessageRoutes(previous,next));
       const deliveryChanged=first!==deliveries[0];
       if(deliveryChanged)phase=0;
-      entries=next;selected=agentId;moving=animate;preview=simulation;
-      if(signature!==key){
-        if(modeChanged||layout!==k){wave=0;phase=0;}
+      entries=next;selected=agentId;moving=animate;preview=simulation;previewChoice=choice;
+      if(signature!==key || changed){
         signature=key;layout=k;points=shape.points;waves=shape.waves;ports=agentPorts(points,waves);redraw(shape.lines);
       }else if(deliveryChanged)setupWave();
+      if(resumeSeconds && duration && !deliveryChanged){
+        phase+=resumeSeconds;
+        if(preview && phase>=duration){
+          const lengths=waves.map(edges=>Math.max(...planWave(edges,points,true).map(t=>t.arrival))+parcelFadeEnd);
+          phase%=lengths.reduce((sum,n)=>sum+n,0);
+          while(phase>=lengths[wave]){phase-=lengths[wave];wave=(wave+1)%waves.length;}
+          setupWave();
+        }else while(deliveries.length && duration && phase>=duration){
+          phase-=duration;deliveries.shift();setupWave();
+        }
+      }
       scene.querySelectorAll('[data-machine]').forEach(el=>el.classList.toggle('picked',!!selected && entries[Number(el.dataset.machine)].id===selected));
-      draw();resetClock();
+      draw();resetClock();checkpoint(!document.hidden);
     },
     step(){if(preview)nextWave();},
-    seek(value){if(preview){phase=duration*value;draw();}}
+    seek(value){if(preview){phase=duration*value;draw();checkpoint();}}
   };
 }

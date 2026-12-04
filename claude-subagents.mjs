@@ -1,6 +1,29 @@
 const monitorHeader=/^[⏺●]\s+main$/u;
 const monitorItem=/^[◯○⏺●]\s+([\w.:-]+)\s{2,}\S/u;
 
+// Claude runs the Codex review gate as a shell job in the parent pane.
+// A completion receipt can be the first evidence visible to a newly opened panel.
+const reviewLaunch=/^[⏺●]\s+Bash\((?:cd\s+[^;&|()]+\s*&&\s*)?(?:codex\s+review\b|python3\s+[^\s()]*require-codex-review\.py\s+--review\b)/u;
+const reviewReceipt=/^[⏺●]\s+Background command ["“]((?:Run\s+)?Codex review(?:\s+[^"”]+)?)["”]\s+(completed|failed)(?:\s+\(exit code (\d+)\))?\s*$/iu;
+
+export function codexReview(lines,previous){
+  let review=previous;
+  let launch=false;
+  for(const text of lines){
+    const line=text.trim();
+    if(/^[⏺●❯]/u.test(line))launch=reviewLaunch.test(line);
+    const receipt=line.match(reviewReceipt);
+    if(receipt){
+      const failed=receipt[2].toLowerCase()==='failed' || Number(receipt[3] || 0)!==0;
+      review={task:receipt[1],state:failed?'blocked':'done'};
+    }else if(launch && /^⎿\s*(?:Running in (?:the )?background|Command running in background)\b/iu.test(line)){
+      review={task:'Codex review',state:'working'};
+      launch=false;
+    }
+  }
+  return review;
+}
+
 // Claude's in-process agents share the parent's terminal. Tool receipts and the
 // task monitor identify them even when several children have the same agent type.
 export function claudeSubagents(lines,previous=[]){
@@ -24,7 +47,11 @@ export function claudeSubagents(lines,previous=[]){
     const finished=line.match(/^[⏺●]\s+Agent ["“](.+?)["”] (?:completed|finished)\b/i);
     if(finished){
       const child=[...children.values()].find(c=>c.task===finished[1] && !completions.has(c.key));
-      if(child){child.state='done';completions.add(child.key);}
+      if(child){
+        child.state='done';completions.add(child.key);
+        const index=monitorNames.indexOf(child.name);
+        if(index>=0)monitorNames.splice(index,1);
+      }
     }
     if(monitorHeader.test(line)){
       monitor=true;

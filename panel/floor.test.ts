@@ -1,6 +1,6 @@
 import {test} from 'orca/testing';
 import assert from 'node:assert/strict';
-import {identify} from './agents.js';
+import {departingStations,identify} from './agents.js';
 import {fleet} from '../worker.mjs';
 import {layouts} from './layouts.js';
 import {planWave,handoffFrame} from './handoffs.js';
@@ -104,10 +104,29 @@ test('machine focus targets the exact live session and pane in its workspace',as
   assert.deepEqual(focused,['pane-B']);
 });
 
-import {claudeSubagents,waitingForSubagents} from '../claude-subagents.mjs';
+import {claudeSubagents,codexReview,waitingForSubagents} from '../claude-subagents.mjs';
 
 const viniLaunch=['⏺ vinicius(Plan QA-550 fix)','  ⎿  Backgrounded agent (↓ to manage · ctrl+o to expand)'];
 const viniRunning=['  ⏺ main','  ◯ vinicius  Reading tests     2m 16s · ↓ 106k tokens'];
+
+test('QA-651 completion receipts do not create a Codex machine or hide an open finished session',async()=>{
+  const task='Run Codex review gate on diff';
+  const finished=`⏺ Background command "${task}" completed (exit code 0)`;
+  const parent={agent:'claude',title:'QA-651',terminalId:'t',sessionId:'s',workspaceId:'w',state:'working'};
+  const read=createModelReader({call:async()=>({lines:[finished]})});
+  const open={agent:'codex',terminalId:null,sessionId:'chat',workspaceId:'w',state:'done'};
+  const live=identify(await read([parent,open]));
+  assert.deepEqual(live.map(r=>[r.sessionId,r.state]),[['s','working'],['chat','done']]);
+  assert.deepEqual(departingStations([],live,()=>true),[]);
+  const running=codexReview(['⏺ Bash(cd /repo && python3 ~/.claude/hooks/require-codex-review.py --review --uncommitted)',
+    '  ⎿  Running in the background (↓ to manage)']);
+  assert.equal(running?.state,'working');
+  assert.deepEqual(codexReview([],running),running);
+  assert.equal(codexReview([finished],running)?.state,'done');
+  assert.equal(codexReview(['⏺ Background command "Run Codex review" failed (exit code 1)'])?.state,'blocked');
+  assert.equal(codexReview(['⏺ Codex review is running','⏺ Bash(echo codex review)','  ⎿  Running in the background',
+    '⏺ Background command "Read Codex review result" completed (exit code 0)']),undefined);
+});
 
 test('the Claude task monitor preserves waiting until the next top-level activity',()=>{
   const lines=[...viniLaunch,'✻ Waiting for 1 background agent to finish',...viniRunning];
@@ -146,6 +165,13 @@ test('Claude task monitor distinguishes launch receipts, activity, and completio
   assert.equal(claudeSubagents(finished)[0].state,'done');
 });
 
+test('a later completion retires a Claude child even while its old monitor line remains in scrollback',async()=>{
+  const lines=[...viniLaunch,...viniRunning,'⏺ Agent "Plan QA-550 fix" completed'];
+  const read=createModelReader({call:async()=>({lines})},async()=>undefined);
+  const parent={agent:'claude',terminalId:'pane',sessionId:'s',workspaceId:'w',state:'done'};
+  assert.deepEqual((await read([parent])).map(r=>r.agent),['claude']);
+});
+
 import {newMessageRoutes} from './handoffs.js';
 test('working, completing and opening a workspace produce no live parcels; an explicit new message produces one',()=>{
   const parent={id:'p',sessionId:'s',terminalId:'t',workspaceId:'w',state:'working'};
@@ -162,10 +188,54 @@ test('working, completing and opening a workspace produce no live parcels; an ex
 });
 
 import {DatabaseSync} from 'node:sqlite';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {appendFile,mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {readChatModels} from '../chat-sessions.mjs';
+import {readClaudeActivity} from '../claude-activity.mjs';
+
+test('a delegated QA-651 review owns the parcel and model through launch and completion',async()=>{
+  const directory=await mkdtemp(join(tmpdir(),'factory-review-'));
+  try{
+    const sessionId='test-session',transcript=join(directory,sessionId+'.jsonl');
+    const parent={sessionId,agent:'claude',terminalId:'pane',workspaceId:'qa',state:'working',stateStartedAt:10};
+    const hook={transcript,state:'working',mainState:'working',receivedAt:20,model:'Opus'};
+    const lookup=async()=>hook;
+    const record=data=>JSON.stringify({sessionId,cwd:directory,...data})+'\n';
+    const receipt=record({type:'user',origin:{kind:'task-notification'},message:{content:
+      '<task-id>b123</task-id><tool-use-id>r1</tool-use-id><status>completed</status>'}});
+    await writeFile(transcript,record({type:'assistant',message:{content:[
+      {type:'tool_use',name:'Bash',id:'r1',input:{command:'codex review --uncommitted'}}]}}));
+    const cache={};
+    const read=async()=>identify(await createModelReader({call:async()=>({lines:[]})},
+      row=>readClaudeActivity(row,cache,lookup))([parent]));
+    const jobs=new Map();
+    const initial=await read();
+    assert.equal(initial[0].state,'waiting');
+    assert.equal(initial[0].parcelDelegated,true);
+    syncJobs(jobs,initial);
+    assert.deepEqual([...jobs.keys()],[initial[1].id]);
+    const tasks=join(directory,sessionId,'tasks'),output=join(tasks,'b123.output');
+    await mkdir(tasks,{recursive:true});
+    await writeFile(output,'OpenAI Codex v1\n--------\nworkdir: '+directory+'\nmodel: gpt-6.2-sol\n--------\n');
+    await appendFile(transcript,record({type:'user',message:{content:[{type:'tool_result',tool_use_id:'r1'}]},
+      toolUseResult:{backgroundTaskId:'b123',backgroundOutputPath:output}})+receipt.slice(0,12));
+    hook.mainState='done';
+    const [main,review]=await read();
+    assert.equal(main.state,'done');assert.equal(review.state,'working');
+    assert.equal(review.model,'gpt-6.2-sol');
+    await appendFile(transcript,receipt.slice(12));
+    const complete=await read();
+    assert.equal(complete.length,1);
+    const leaving=departingStations([main,review],complete,id=>jobs.has(id));
+    assert.deepEqual(leaving.map(r=>[r.id,r.state]),[[review.id,'done']]);
+    syncJobs(jobs,leaving);
+    assert.equal(jobs.get(review.id)[0].doneAt,0);
+    assert.deepEqual(departingStations(leaving,await read(),()=>false),[]);
+    const reopened=await readClaudeActivity(parent,{},lookup);
+    assert.deepEqual(reopened.reviews,[]);
+  }finally{await rm(directory,{recursive:true,force:true});}
+});
 
 test('chat model lookup follows the selected model for each exact session',async()=>{
   const directory=await mkdtemp(join(tmpdir(),'factory-models-'));
@@ -189,6 +259,24 @@ test('chat model lookup follows the selected model for each exact session',async
 });
 
 import {liveCycle,syncJobs} from './floor.js';
+import {createPlaybackStore} from './playback.js';
+test('a remounted panel restores each workspace parcel and a missing roster row can resume',async()=>{
+  const values=new Map();
+  const storage={get:async key=>values.get(key),set:async(key,value)=>{values.set(key,structuredClone(value));}};
+  const first=createPlaybackStore(storage),jobs=new Map();
+  await Promise.all(['A','B'].map(first.load));
+  syncJobs(jobs,[{id:'review',state:'working'}]);
+  jobs.get('review')[0].elapsed=14;
+  syncJobs(jobs,[]);
+  first.save('A',{workspace:'A',jobs:[...jobs]});
+  first.save('B',{workspace:'B',jobs:[]});
+  const reopened=createPlaybackStore(storage);
+  await Promise.all(['B','A'].map(reopened.load));
+  const restored=new Map(reopened.get('A').jobs);
+  syncJobs(restored,[{id:'review',state:'done'}]);
+  assert.deepEqual(restored.get('review'),[{elapsed:14,doneAt:14}]);
+  assert.deepEqual(reopened.get('B').jobs,[]);
+});
 test('arm travel keeps its original pace and items stay visible on the machine for ten seconds',()=>{
   const deposited=.32*3.2;
   const seated=liveCycle(deposited+.001);

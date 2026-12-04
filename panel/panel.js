@@ -1,8 +1,9 @@
 import {createFloor} from './floor.js';
+import {createPlaybackStore} from './playback.js';
 import {detectLayout,floorsFor} from './detect-layout.js';
 import {layouts} from './layouts.js';
-import {identify,states} from './agents.js';
-import {snapshot,scopeLabel,canSaveNames,pollModels,canFocusSession} from './source.js';
+import {departingStations,identify,states} from './agents.js';
+import {snapshot,scopeLabel,canSaveNames,pollModels,canFocusSession,playbackStorage} from './source.js';
 
 const $=id=>document.getElementById(id);
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -12,13 +13,16 @@ layouts.forEach(([title],i)=>$('layout').add(new Option(title,String(i))));
 let animate=!motion.matches, rows=[], selected=null, page=0, loading=true, partial=false, error=false;
 let generation=0, refreshing=false, pending=false, aliases={}, saving=false;
 let focusRequest=0;
-const floor=createFloor(pickMachine);
+let restoreControls=true;
+const playback=createPlaybackStore(playbackStorage);
+const floor=createFloor(pickMachine,playback,render);
 
 function clearFocusFeedback(){
   focusRequest++;
   $('focus-feedback').hidden=true;
 }
 async function pickMachine(id){
+  if(rows.some(row=>row.id===id && row.departing))return;
   selectAgent(id,true);
   if(simulation || !canFocusSession)return;
   const row=rows.find(agent=>agent.id===id);
@@ -59,10 +63,12 @@ function selectAgent(id,keepSelected=false) {
   render();
 }
 function render(){
-  const active=rows.filter(row=>row.state==='working').length;
+  rows=rows.filter(row=>!row.departing || (animate && !simulation && floor.hasParcel(row.id)));
+  const roster=rows.filter(row=>!row.departing);
+  const active=roster.filter(row=>row.state==='working').length;
   const override=simulation && chosen>=0;
   const floors=floorsFor(rows,override?layouts[chosen][3].length:5);
-  const count=rows.length,pages=floors.length;
+  const count=roster.length,pages=floors.length;
   if(selected) page=Math.max(0,floors.findIndex(group=>group.some(r=>r.id===selected)));
   page=Math.min(page,pages-1);
   $('workspace').textContent=scopeLabel+' · '+active+' working';
@@ -87,8 +93,9 @@ function render(){
     return {...row,name:nameOf(row),model:modelOf(row),status:status.label,color:status.color};
   });
   const focus=document.activeElement?.dataset;
-  floor.update(visible,override?chosen:detected.index,simulation,selected,animate,rows);
-  $('agents').replaceChildren(...rows.map(r=>{
+  const slot=floors.slice(0,page).filter(group=>group[0]?.workspaceId===visible[0]?.workspaceId).length;
+  floor.update(visible,override?chosen:detected.index,simulation,selected,animate,rows,slot,chosen);
+  $('agents').replaceChildren(...roster.map(r=>{
     const button=element('button','agent',''), title=element('span','title',''), status=statusOf(r);
     button.dataset.agent=r.id;button.setAttribute('aria-pressed',String(selected===r.id));
     button.style.setProperty('--color',status.color);
@@ -129,11 +136,31 @@ async function refresh(){
       pending=false;const request=generation;
       try{
         const result=await snapshot();
+        const workspaces=[...new Set(result.agents.map(a=>a.workspaceId))];
+        await Promise.all(workspaces.map(playback.load));
         if(request!==generation) continue;
         // Orca sorts by last status change. Keep occupied stations in place across updates.
         const previous=new Map(rows.map((r,i)=>[r.id,i]));
-        rows=identify(result.agents).sort((a,b)=>(previous.get(a.id)??Infinity)-(previous.get(b.id)??Infinity));
-        if(selected && !rows.some(r=>r.id===selected)){selected=null;clearFocusFeedback();}
+        for(const id of workspaces){
+          for(const [key,view] of Object.entries(playback.get(id)?.views || {})){
+            if(!key.endsWith('/live'))continue;
+            for(const agent of view.baseline)if(!previous.has(agent.id))previous.set(agent.id,previous.size);
+          }
+        }
+        const live=identify(result.agents);
+        rows=[...live,...departingStations(rows,live,floor.hasParcel)]
+          .sort((a,b)=>(previous.get(a.id)??Infinity)-(previous.get(b.id)??Infinity));
+        if(restoreControls && rows.length){
+          restoreControls=false;
+          const saved=playback.get(rows[0].workspaceId);
+          if(saved){
+            simulation=saved.preview;
+            animate=saved.moving && !motion.matches;
+            chosen=saved.previewChoice??-1;
+            $('layout').value=String(chosen);
+          }
+        }
+        if(selected && !live.some(r=>r.id===selected)){selected=null;clearFocusFeedback();}
         partial=result.partial;error=false;
       }catch{if(request!==generation) continue;error=true;}
       loading=false;render();

@@ -6,7 +6,7 @@ import {promisify} from 'node:util';
 
 const run=promisify(execFile);
 
-function userDataPath(){
+export function userDataPath(){
   if(process.env.ORCA_USER_DATA_PATH)return process.env.ORCA_USER_DATA_PATH;
   if(process.platform==='darwin')return join(homedir(),'Library','Application Support','orca');
   return join(process.env.APPDATA || process.env.XDG_CONFIG_HOME || join(homedir(),'.config'),'orca');

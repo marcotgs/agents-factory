@@ -1,5 +1,5 @@
 export const examples=[
- {name:'Mint',provider:'Codex',model:'Astra',color:'#e6ba67'},
+ {name:'Mint',provider:'Codex',model:'gpt-6.2-sol',color:'#e6ba67'},
  {name:'Vini',provider:'Claude Code',model:'Opus',color:'#e7a58a'},
  {name:'Atlas',provider:'Claude Code',model:'Sonnet',color:'#aba9dc'},
  {name:'Peter',provider:'Gemini',model:'Gemini Pro',color:'#8abfc1'},
@@ -8,7 +8,7 @@ export const examples=[
 // Each handoff has a sender, recipient, payload, and optional belt corners.
 const e=(from,to,payload,...via)=>({from,to,payload,via});
 export const layouts=[
- ['Review bench','Optical comparator','Mint places a patch on the inspection belt. Vini checks the change against the brief.',[[140,125],[480,125]],[[e(0,1,'Patch for review')]]],
+ ['Review bench','Optical comparator','Vini sends the patch to Mint. Mint runs the Codex review.',[[140,125],[480,125]],[[e(1,0,'Patch for review')]]],
  ['Assembly line','Three-jaw spindle','A specification becomes a patch, then a test report. Each station receives the previous result.',[[90,112],[310,112],[530,112]],[[e(0,1,'Specification')],[e(1,2,'Patch to test')]]],
  ['U-shaped cell','Elbow transfer arm','A folded line keeps the test and release stations on the same compact floor.',[[100,65],[500,65],[500,192],[100,192]],[[e(0,1,'Build brief')],[e(1,2,'Build artifact')],[e(2,3,'Test report')]]],
  ['Parallel fork','Twin-outlet splitter','Mint sends the same change to Vini for correctness and Atlas for performance.',[[105,122],[494,60],[494,194]],[[e(0,1,'Correctness review',[279,122],[279,60]),e(0,2,'Performance review',[279,122],[279,194])]]],

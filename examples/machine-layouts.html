@@ -25,10 +25,92 @@ aside{padding:20px 18px;border-left:1px solid var(--line);background:#1b211e}.de
 .scrub{display:flex;align-items:center;gap:10px;padding:0 16px 11px}.scrub label{font:11px ui-monospace,Menlo,monospace;color:var(--muted)}.scrub input{min-width:50px;flex:1;accent-color:var(--accent);height:16px}
 @media(max-width:800px){aside{display:grid;grid-template-columns:minmax(140px,1fr) 1.2fr;gap:4px 15px}.inspect{grid-column:1;grid-row:1/5;margin:0}.agents{display:block}.agents .sub{margin-left:auto}.inspect svg{height:154px}.desc{margin:0 0 6px}}
 @media(max-width:480px){aside{grid-template-columns:1fr 1fr;padding:10px}.inspect figcaption{flex-wrap:wrap}.crew{gap:4px;flex-wrap:wrap}.agents .sub{width:100%;text-align:left}.inspect svg{height:118px}.desc{font-size:12px}.scrub{padding-left:8px;padding-right:8px}}
+.w-preview{--w-amber:#dfbd78;--w-border:#49534a;color:#f4f0de;background:#1d241f;border:1px solid var(--w-border);border-radius:9px;overflow:hidden;font:14px/1.4 system-ui,sans-serif;max-width:800px;margin:0 auto}
+.w-preview *{box-sizing:border-box}
+.w-title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--w-border)}
+.w-title strong{font-size:16px;letter-spacing:-.025em}.w-title span,.w-time{font:11px/1.4 ui-monospace,monospace;color:#c4cbbd}
+.w-floor{display:block;width:100%;background:#4c554c;font-family:system-ui,sans-serif}
+#w-dish{cursor:pointer}.w-hit{fill:transparent;stroke:transparent}#w-dish:focus .w-hit,#w-dish:hover .w-hit{stroke:#cbb471;stroke-dasharray:2 3}
+.w-lamp{fill:var(--w-amber)}.w-preview[data-mode=failed] .w-lamp{fill:#ff8774}.w-preview[data-mode=matched] .w-lamp{fill:#a4dc8d}
+#w-pulse path{opacity:0}
+.w-preview:is([data-mode=waiting],[data-mode=checking]) #w-antenna{animation:w-watch 4.4s ease-in-out infinite}
+.w-preview[data-mode=checking] #w-poll-head{animation:w-scan 1.25s ease-in-out both}
+.w-preview[data-mode=checking] #w-pulse path{animation:w-ping .8s ease-out both}
+.w-preview[data-mode=checking] #w-pulse path:nth-child(2){animation-delay:.14s}
+.w-preview[data-mode=checking] #w-pulse path:nth-child(3){animation-delay:.28s}
+.w-preview[data-mode=waiting] #w-dish .w-lamp{animation:w-glow 2.2s ease-in-out infinite}
+.w-preview[data-mode=matched] .w-lamp{animation:w-flash .9s ease-out both}
+@keyframes w-watch{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(18deg)}}
+@keyframes w-glow{0%,100%{opacity:.6}50%{opacity:1}}
+@keyframes w-scan{0%,100%{transform:rotate(0)}35%{transform:rotate(-15deg)}70%{transform:rotate(10deg)}}
+@keyframes w-ping{0%,100%{opacity:0}35%,70%{opacity:1}}
+@keyframes w-flash{30%{fill:#d5ffad;filter:drop-shadow(0 0 3px #a4dc8d)}}
+.w-body{padding:10px 14px 12px}.w-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.w-preview button{font:inherit;cursor:pointer;color:#eaeedd;background:#2b332d;border:1px solid var(--w-border);border-radius:5px}
+.w-preview button:focus-visible{outline:2px solid #f4cb79;outline-offset:1px}
+.w-preview button:disabled{opacity:.45;cursor:default}
+.w-preview button:hover:enabled{background:#3b453a}
+.w-rows button{padding:7px 8px;text-align:left;display:grid;grid-template-columns:8px 1fr;align-items:center;column-gap:7px;row-gap:2px}
+.w-rows button[aria-pressed=true]{border-color:#c7a763;background:#34382c}
+.w-dot{width:6px;height:6px;background:var(--w-amber);border-radius:50%}.w-dot[data-state=failed]{background:#ff8774}.w-dot[data-state=matched]{background:#a4dc8d}.w-dot[data-state=checking]{background:#ffe7a4}
+.w-time{grid-column:2;font-size:10px}.w-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.w-actions button{padding:5px 9px;font-size:12px}.w-actions button:first-child{background:#50472f;border-color:#a38c54}.w-actions button:last-child{margin-left:auto}
+.w-message{font-size:12px;color:#c6cdbd;line-height:1.45;margin:8px 0 0}
+@media(max-width:440px){.w-title,.w-body{padding-left:9px;padding-right:9px}.w-rows{grid-template-columns:1fr}.w-time{font-size:10px}.w-title span{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.w-preview #w-antenna,.w-preview #w-poll-head,.w-preview #w-pulse path,.w-preview .w-lamp{animation:none!important}.w-preview[data-mode=checking] #w-pulse path{opacity:1}}
+.w-gallery{margin:0 0 16px}.w-gallery summary{cursor:pointer;color:#e4ca90;font-weight:650;width:fit-content}.w-gallery[open] summary{margin-bottom:8px}
 </style>
 <main>
 <header><div class="brand">Agent Factory</div><span class="meta">Local design gallery</span></header>
 <h1>Machine layouts</h1><p class="intro">Explore 15 factory floors. Follow the highlighted parcels to see which agents work together. Models and handoffs are examples.</p>
+<details class="w-gallery" id="watcher-preview"><summary>Preview watcher dish</summary>
+<section class="w-preview" aria-label="Interactive watcher preview">
+  <div class="w-title"><strong>Watcher preview</strong><span>QA-651 · Simulation</span></div>
+  <svg class="w-floor" viewBox="94 3 440 174" aria-label="Claude Code workstation and its watcher dish">
+    <g id="w-art"></g>
+    <g transform="translate(298 81)" id="w-dish" role="button" tabindex="0" aria-label="Inspect two watchers" aria-controls="w-inspector" aria-expanded="true">
+      <title>Inspect watchers</title>
+      <rect class="w-hit" x="-37" y="-43" width="103" height="90" rx="6"/>
+      <ellipse cx="3" cy="26" rx="24" ry="6" fill="#141b18" opacity=".55"/>
+      <path d="M-18 22l5-8h28l6 8-3 4h-32z" fill="url(#steel)" stroke="#242d28" stroke-width="2"/>
+      <path d="M-9 20l5-18h6l8 18h-5L0 9l-5 11z" fill="url(#bronze)" stroke="#41463c" stroke-width="1.5"/>
+      <circle cy="4" r="6" fill="url(#chrome)" stroke="#303b35" stroke-width="2"/>
+      <g transform="translate(0 4)"><g id="w-antenna"><g id="w-poll-head">
+        <g transform="translate(0 -4) rotate(-30)">
+          <path d="M-24-13Q-17 6 0 7Q15 6 24-13Z" fill="url(#steel)" stroke="#29342e" stroke-width="1.7"/>
+          <ellipse cy="-13" rx="24" ry="6.5" fill="#495951" stroke="#d3c7a8" stroke-width="1.6"/>
+          <path d="M-20-13q20-6 40 0m-33 3q11-5 26-4M-15-9L0-28 14-10" fill="none" stroke="#b0b6a2" stroke-width="1.4"/>
+          <path d="M0-12v-16" stroke="#d7bc82" stroke-width="2.4"/>
+          <circle cy="-28" r="2.8" fill="#dab67b" stroke="#4f4a38"/>
+          <g id="w-pulse" fill="none" stroke="#eac475" stroke-width="1.5" stroke-linecap="round">
+            <path d="M-5 -34q5 -4 10 0"/><path d="M-8 -39q8 -6 16 0"/><path d="M-11 -44q11 -8 22 0"/>
+          </g>
+        </g>
+      </g></g></g>
+      <rect x="-13" y="20" width="7" height="3" rx="1" class="w-lamp"/>
+      <g transform="translate(22 -29)">
+        <rect x="-2" y="-9" width="23" height="17" rx="7" fill="#212823" stroke="#99875e"/>
+        <text id="w-count" x="9" y="3.5" text-anchor="middle" fill="#f4db96" font-size="11" font-weight="700">2</text>
+      </g>
+    </g>
+    <g transform="translate(344 53)" id="w-label" pointer-events="none">
+      <rect width="137" height="43" rx="4" fill="#202722" stroke="#707768"/>
+      <rect x="4" y="7" width="2" height="29" class="w-lamp"/>
+      <text x="13" y="17" fill="#f4f1df" font-size="12" font-weight="700" id="w-caption">Watching CI</text>
+      <text x="13" y="33" fill="#d2ceaf" font-size="10" id="w-caption-state">Waiting</text>
+    </g>
+  </svg>
+  <div class="w-body">
+    <div id="w-inspector">
+      <div class="w-rows" role="group" aria-label="Select a watcher"></div>
+    </div>
+    <div class="w-actions" role="group" aria-label="Simulate watcher events">
+      <button type="button" data-event="poll">Poll now</button><button type="button" data-event="match">Condition met</button><button type="button" data-event="fail">Fail check</button>
+      <button type="button" data-event="reset">Reset</button>
+    </div>
+    <p class="w-message" role="status" aria-live="polite">Select a watcher and try a poll. Click the dish to toggle its inspector.</p>
+  </div>
+</section>
+</details>
 <section class="workspace" aria-label="Selected layout">
 <div><div class="bar"><h2><span class="idx" id="number"></span><span id="title"></span></h2><div class="controls"><button id="prev" aria-label="Previous layout">←</button><button id="pause">Pause</button><button id="next" aria-label="Next layout">→</button></div></div><div id="scene"></div><div class="stagefoot"><span id="status" class="status"></span><button class="step" id="step">Next handoff</button></div><div class="scrub"><label for="playhead">Handoff cycle</label><input id="playhead" type="range" min="0" max="1000" value="0"></div></div>
 <aside><figure class="inspect"><div id="inspection"></div><figcaption><b id="inspected"></b><span id="operation"></span></figcaption></figure><h3 id="equipment"></h3><p class="desc" id="desc"></p><h3>Agents &amp; models</h3><ul id="agents" class="agents"></ul></aside></section>
@@ -38,7 +120,7 @@ aside{padding:20px 18px;border-left:1px solid var(--line);background:#1b211e}.de
 <script>
 'use strict';
 const crew=[
- {name:'Mint',provider:'Codex',model:'Astra',color:'#e6ba67'},
+ {name:'Mint',provider:'Codex',model:'gpt-6.2-sol',color:'#e6ba67'},
  {name:'Vini',provider:'Claude Code',model:'Opus',color:'#e7a58a'},
  {name:'Atlas',provider:'Claude Code',model:'Sonnet',color:'#aba9dc'},
  {name:'Peter',provider:'Gemini',model:'Gemini Pro',color:'#8abfc1'},
@@ -47,7 +129,7 @@ const crew=[
 // Each handoff has a sender, recipient, payload, and optional belt corners.
 const e=(from,to,payload,...via)=>({from,to,payload,via});
 const layouts=[
- ['Review bench','Optical comparator','Mint places a patch on the inspection belt. Vini checks the change against the brief.',[[140,125],[480,125]],[[e(0,1,'Patch for review')]]],
+ ['Review bench','Optical comparator','Vini sends the patch to Mint. Mint runs the Codex review.',[[140,125],[480,125]],[[e(1,0,'Patch for review')]]],
  ['Assembly line','Three-jaw spindle','A specification becomes a patch, then a test report. Each station receives the previous result.',[[90,112],[310,112],[530,112]],[[e(0,1,'Specification')],[e(1,2,'Patch to test')]]],
  ['U-shaped cell','Elbow transfer arm','A folded line keeps the test and release stations on the same compact floor.',[[100,65],[500,65],[500,192],[100,192]],[[e(0,1,'Build brief')],[e(1,2,'Build artifact')],[e(2,3,'Test report')]]],
  ['Parallel fork','Twin-outlet splitter','Mint sends the same change to Vini for correctness and Atlas for performance.',[[105,122],[494,60],[494,194]],[[e(0,1,'Correctness review',[279,122],[279,60]),e(0,2,'Performance review',[279,122],[279,194])]]],
@@ -350,10 +432,23 @@ function planWave(edges,points,simulateWork=false){
  }
  return trips;
 }
-let current=0,wave=0,elapsed=0,last=0,raf=0,duration=0,trips=[],floorParts=[],armParts=new Map();
+let current=-1,wave=0,elapsed=0,last=0,raf=0,duration=0,trips=[],floorParts=[],armParts=new Map();
 let inspected=0,pinned=null,detailParts,detailArm,detailPort,detailPallet,transport=[],lastOperation='';
 const media=matchMedia('(prefers-reduced-motion: reduce)');
 let paused=media.matches;
+let positions={};
+let initial=0;
+try{
+ const saved=JSON.parse(sessionStorage.getItem('agent-factory-gallery') || 'null');
+ if(saved && Number.isInteger(saved.current) && layouts[saved.current]){
+  initial=saved.current;positions=saved.positions || {};paused=media.matches || saved.paused;
+ }
+}catch{/* File previews can run without browser storage. */}
+function savePosition(){
+ if(current<0)return;
+ positions[current]={wave,elapsed};
+ try{sessionStorage.setItem('agent-factory-gallery',JSON.stringify({current,positions,paused}));}catch{}
+}
 const index=$('index');
 layouts.forEach(([title],i)=>{
  const b=document.createElement('button');b.className='tile';b.innerHTML=paintFloor(i,true)+'<div class="cap"><span class="idx">'+String(i+1).padStart(2,'0')+'</span>'+title+'</div>';
@@ -469,7 +564,10 @@ function position(){
  $('playhead').value=String(Math.round(1000*elapsed/duration));
 }
 function select(k){
- current=(k+layouts.length)%layouts.length;wave=0;elapsed=0;last=0;pinned=null;detailParts=null;
+ savePosition();
+ current=(k+layouts.length)%layouts.length;
+ const saved=positions[current];
+ wave=saved?.wave??0;elapsed=saved?.elapsed??0;last=0;pinned=null;detailParts=null;
  const [title,,desc,points]=layouts[current];
  $('number').textContent=String(current+1).padStart(2,'0')+' / 15';$('title').textContent=title;$('desc').textContent=desc;
  $('agents').innerHTML=crew.slice(0,points.length).map(a=>'<li><button class="crew" title="Inspect '+a.name+'"><i style="background:'+a.color+'"></i><b>'+a.name+'</b><span class="sub">'+a.provider+' · '+a.model+'</span></button></li>').join('');
@@ -489,6 +587,112 @@ function playback(){cancelAnimationFrame(raf);raf=0;last=0;$('pause').textConten
 $('pause').onclick=()=>{paused=!paused;playback()};$('step').onclick=step;
 $('prev').onclick=()=>select(current-1);$('next').onclick=()=>select(current+1);
 $('playhead').oninput=e=>{paused=true;playback();elapsed=duration*Number(e.target.value)/1000;position()};
-document.addEventListener('visibilitychange',playback);media.addEventListener('change',ev=>{paused=ev.matches;playback()});
-select(0);playback();
+document.addEventListener('visibilitychange',()=>{savePosition();playback()});
+window.addEventListener('pagehide',savePosition);
+media.addEventListener('change',ev=>{paused=ev.matches;playback()});
+select(initial);playback();
+function paintWatcherFloor(){
+  const machine='<g transform="translate(202 89)"><use href="#contact" filter="url(#penumbra)"/>'+
+    machineBody(0)+machineFront('#a3c794',true)+
+    '<g transform="rotate(90)"><g id="w-arm">'+armMarkup()+'</g></g></g>';
+  const plate='<g transform="translate(162 13)"><rect width="81" height="33" rx="3" fill="#202722"/>'+
+    '<rect x="3" y="4" width="2" height="25" fill="#a3c794"/>'+
+    '<text x="41" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#f1efde">Claude Code</text>'+
+    '<text x="41" y="26" text-anchor="middle" font-size="9" fill="#b4d7a5">Opus 5.5</text></g>';
+  const wire='<g id="w-wire"><path d="M232 94h15l8 9h29" fill="none" stroke="#303831" stroke-width="5"/>'+
+    '<path d="M232 93h15l8 9h29" fill="none" stroke="#b19c72" stroke-width="2"/></g>';
+  document.getElementById('w-art').innerHTML=areaFloor()+belt('M94 151 H535')+belt('M202 95 V151')+wire+machine+plate;
+  drawArm(bindParts(document.getElementById('w-arm')),park);
+}
+paintWatcherFloor();
+function setupWatcherPreview(root){
+  const find=selector=>root.querySelector(selector);
+  const dish=find('#w-dish'), inspector=find('#w-inspector'), rows=find('.w-rows'), message=find('.w-message');
+  const labels={waiting:'Waiting',checking:'Checking',matched:'Condition met',failed:'Check failed'};
+  const specs=[
+    {name:'CI checks',caption:'Watching CI',success:'All required checks passed.',failure:'CI status request timed out.'},
+    {name:'Codex PR comments',caption:'Watching comments',success:'A new Codex comment arrived.',failure:'GitHub could not return PR comments.'}
+  ];
+  const timers=new Map();
+  let watchers=[],selected=0;
+  const localTime=date=>date.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  function render(){
+    const watcher=watchers.find(w=>w.id===selected);
+    root.dataset.mode=watcher?.state || 'empty';
+    for(const id of ['#w-dish','#w-label','#w-wire'])find(id).style.display=watcher?'':'none';
+    find('#w-count').textContent=String(watchers.length);
+    dish.setAttribute('aria-label','Inspect '+watchers.length+' watchers');
+    find('#w-caption').textContent=watcher?.caption || '';
+    find('#w-caption-state').textContent=watcher?labels[watcher.state]:'';
+    for(const w of watchers){
+      const button=rows.querySelector('[data-watcher="'+w.id+'"]');
+      button.setAttribute('aria-pressed',String(w.id===selected));
+      button.querySelector('.w-dot').dataset.state=w.state;
+      button.querySelector('.w-time').textContent=labels[w.state]+' · Last poll '+localTime(w.last);
+    }
+    for(const button of root.querySelectorAll('.w-actions button')){
+      const event=button.dataset.event;
+      button.disabled=event!=='reset' && (!watcher || inspector.hidden || watcher.state==='matched' || (event==='poll' && watcher.state==='checking'));
+    }
+  }
+  function select(w){
+    selected=w.id;
+    message.textContent=w.state==='failed'?w.failure:w.name+' · '+labels[w.state];
+    render();
+  }
+  function reset(){
+    for(const timer of timers.values())clearTimeout(timer);
+    timers.clear();rows.replaceChildren();inspector.hidden=false;dish.setAttribute('aria-expanded','true');
+    selected=0;
+    watchers=specs.map((spec,id)=>({...spec,id,state:'waiting',last:new Date(Date.now()-(id+1)*15000)}));
+    for(const w of watchers){
+      const button=document.createElement('button');
+      button.type='button';button.dataset.watcher=w.id;
+      button.innerHTML='<i class="w-dot"></i><b></b><span class="w-time"></span>';
+      button.querySelector('b').textContent=w.name;
+      button.onclick=()=>select(w);
+      rows.append(button);
+    }
+    message.textContent='Select a watcher and try a poll. Click the dish to toggle its inspector.';
+    render();
+  }
+  function toggleInspector(){
+    inspector.hidden=!inspector.hidden;dish.setAttribute('aria-expanded',String(!inspector.hidden));
+    message.textContent=inspector.hidden?'Click the dish to inspect its watchers.':'Select a watcher to inspect it.';
+    render();
+  }
+  dish.addEventListener('click',toggleInspector);
+  dish.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleInspector();}});
+  root.querySelector('.w-actions').addEventListener('click',e=>{
+    const action=e.target.closest('button')?.dataset.event;
+    if(!action)return;
+    if(action==='reset'){reset();return;}
+    const w=watchers.find(item=>item.id===selected);
+    if(!w)return;
+    clearTimeout(timers.get(w.id));w.last=new Date();
+    if(action==='poll'){
+      w.state='checking';message.textContent='Polling '+w.name+'…';
+      timers.set(w.id,setTimeout(()=>{
+        w.state='waiting';timers.delete(w.id);
+        if(selected===w.id)message.textContent=w.name+' checked. Waiting for the next poll.';
+        render();
+      },1250));
+    }else if(action==='fail'){
+      w.state='failed';message.textContent=w.failure+' Select Poll now to retry.';
+    }else if(action==='match'){
+      w.state='matched';message.textContent=w.success;
+      timers.set(w.id,setTimeout(()=>{
+        timers.delete(w.id);watchers=watchers.filter(item=>item!==w);
+        rows.querySelector('[data-watcher="'+w.id+'"]').remove();
+        if(selected===w.id)selected=watchers[0]?.id;
+        if(!watchers.length)message.textContent='Both watchers finished. Reset to replay.';
+        render();
+      },1000));
+    }
+    render();
+  });
+  reset();
+}
+setupWatcherPreview(document.querySelector('.w-preview'));
+
 </script></html>

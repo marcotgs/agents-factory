@@ -30,3 +30,14 @@ export function identify(agents) {
   }
   return rows;
 }
+
+// Only finish a parcel already on the visible floor. Historical completion
+// receipts alone cannot create a station when a workspace is reopened.
+export function departingStations(previous,live,hasParcel){
+  return previous.filter(row=>row.subagentKey && hasParcel(row.id) &&
+    !live.some(agent=>agent.id===row.id) && live.some(parent=>
+      parent.workspaceId===row.workspaceId && parent.terminalId===row.terminalId &&
+      parent.sessionId===row.sessionId && !parent.subagentKey &&
+      (row.departing || parent.finishedSubagents?.includes(row.subagentKey))))
+    .map(row=>({...row,state:'done',departing:true}));
+}
